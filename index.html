@@ -54,7 +54,9 @@
 </footer>
 
 <!-- Onboarding Modal -->
-<div id="onboarding" class="onboarding-overlay" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
+<!-- Starts hidden: js/app.js reveals it only for first-time visitors, so a
+     returning user (or a failed script load) is never blocked by an empty modal. -->
+<div id="onboarding" class="onboarding-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
   <div class="onboarding-modal">
     <div class="onboarding-header">
       <h2 id="onboarding-title">Welcome to mlbox</h2>
