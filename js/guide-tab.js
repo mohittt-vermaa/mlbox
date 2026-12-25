@@ -43,7 +43,7 @@ export async function initGuideTab(root) {
           <h3>🐧 Linux / macOS (terminal)</h3>
           <pre><code>git clone https://github.com/mohittt-vermaa/mlbox
 cd mlbox
-python3 -m http.server 8000    # or: npx serve .
+python3 -m http.server 8000    # or: npm run serve:node
 open http://localhost:8000     # Linux: xdg-open http://localhost:8000</code></pre>
         </div>
       </div>

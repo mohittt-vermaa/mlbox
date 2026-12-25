@@ -1,0 +1,28 @@
+# Line endings: LF in the repo for every text file, on every OS. The
+# extensionless `mlbox` launcher and shell scripts must stay LF or they
+# break on Linux/macOS after a Windows checkout.
+* text=auto eol=lf
+mlbox text eol=lf
+*.sh text eol=lf
+*.ps1 text eol=lf
+
+# Binary assets — never diff, merge, or line-ending-convert these.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.mp4 binary
+*.ttf binary
+*.woff binary
+*.woff2 binary
+*.jks binary
+*.apk binary
+*.zip binary
+
+# Generated data: keep it out of language stats and collapse it in PR diffs.
+# Regenerate with tools/build_tokenizers.py / tools/gen_reference.py.
+data/tok/*.json linguist-generated=true
+tests/testdata/refs/*.json linguist-generated=true
+tests/testdata/corpus.json linguist-generated=true
+package-lock.json linguist-generated=true

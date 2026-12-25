@@ -1,11 +1,26 @@
-# Deploys the static site to GitHub Pages on every push to main.
+# ⚠ INACTIVE TEMPLATE — this file does nothing where it sits.
 #
-# No build step exists on purpose: the site is dependency-free static files, so the
-# workflow only has to upload the repo root and hand it to the Pages CDN. This is
-# also why deploys are fast (~10s) and can't rot.
+# GitHub only runs workflows under .github/workflows/, and this file is
+# deliberately kept in tools/: the live site is served by GitHub Pages
+# directly from the repo (branch deploy, .nojekyll at the root), so
+# activating this workflow without changing the Pages settings would
+# either fail or race the existing deployment — two publishers for one
+# site, last writer wins.
 #
-# After the first push, GitHub creates the Pages environment automatically.
-# Live at: https://<owner>.github.io/<repo>/
+# To switch to Actions-based deploys, in this order:
+#   1. Repo Settings → Pages → "Build and deployment" → Source:
+#      change "Deploy from a branch" to "GitHub Actions".
+#   2. git mv tools/deploy-pages.yml .github/workflows/deploy-pages.yml
+#   3. Push, watch the "deploy-pages" run go green, and confirm
+#      https://mohittt-vermaa.github.io/mlbox/ still serves the new commit.
+#   4. Only then consider removing .nojekyll (harmless either way).
+# Until step 1 is done, do not move this file. Dependabot also ignores it
+# here, so re-check the action versions below at activation time.
+#
+# What it would do once active: deploy the static site to GitHub Pages on
+# every push to main. No build step exists on purpose — the site is
+# dependency-free static files, so the workflow only uploads the repo root
+# and hands it to the Pages CDN. Deploys stay fast (~10s) and can't rot.
 name: deploy-pages
 
 on:

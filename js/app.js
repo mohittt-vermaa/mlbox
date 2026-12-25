@@ -1,4 +1,4 @@
-import { $, store } from "./lib.js";
+import { $, $$, el, store } from "./lib.js";
 import { initTokenizerTab } from "./tokenizer-tab.js";
 import { initPlaygroundTab } from "./playground-tab.js";
 import { initGpuTab } from "./gpu-tab.js";
@@ -59,8 +59,13 @@ async function show(id) {
 
 const has = (k) => Boolean(k && TABS[k] && $(`#panel-${k}`));
 
+// Tab switches go through showTab so the feature layer below (budget tracker,
+// guide-tab extras) can wrap show() once it is defined, without rebinding
+// every click/keyboard handler registered up here.
+let showTab = show;
+
 for (const k of Object.keys(TABS)) {
-  if (has(k)) $(`#tab-${k}`).addEventListener("click", () => show(k));
+  if (has(k)) $(`#tab-${k}`).addEventListener("click", () => showTab(k));
 }
 
 // Priority: the hash (share links win) > whatever tab you last had open > tokenizer.
@@ -151,15 +156,18 @@ const ONBOARDING_STEPS = [
 ];
 
 function initOnboarding() {
-  const completed = store.get(ONBOARDING_KEY);
-  if (completed === ONBOARDING_VERSION) return;
-
   const overlay = $("#onboarding");
   const stepsContainer = $("#onboarding-steps");
   const progressContainer = $("#onboarding-progress");
+  if (!overlay || !stepsContainer || !progressContainer) return;
   const closeBtn = $(".onboarding-close", overlay);
 
-  if (!overlay || !stepsContainer || !progressContainer) return;
+  // Returning users must not be greeted by the modal again — and the overlay
+  // starts hidden in the markup, so this also covers a stale cached page.
+  if (store.get(ONBOARDING_KEY) === ONBOARDING_VERSION) {
+    overlay.classList.add("hidden");
+    return;
+  }
 
   // Build steps
   ONBOARDING_STEPS.forEach((step, i) => {
@@ -225,7 +233,13 @@ function initOnboarding() {
     setTimeout(() => notify("Welcome to mlbox! 🎉", "Press G for the guide, 1–4 for tabs, Ctrl+Enter to run.", "success"), 500);
   }
 
-// Expose reset for testing/debugging
+  // Show modal
+  overlay.classList.remove("hidden");
+}
+
+// Expose reset for testing/debugging. Top-level on purpose: the guide-tab
+// button below and the tab-switch wrapper at the bottom both need these,
+// including on visits where onboarding was already completed.
 window.mlboxResetOnboarding = () => {
   store.set(ONBOARDING_KEY, null);
   location.reload();
@@ -233,27 +247,19 @@ window.mlboxResetOnboarding = () => {
 
 function addOnboardingResetToGuide() {
   const root = $("#panel-guide");
-  if (!root) return;
-  let btn = $("#guide-onboarding-reset");
-  if (btn) return;
-  
-  // Find the keyboard shortcuts card
-  const cards = $$(".card", root);
-  const shortcutsCard = cards.find(c => c.textContent.includes("Keyboard shortcuts"));
-  if (shortcutsCard) {
-    btn = el("button", {
-      id: "guide-onboarding-reset",
-      class: "btn sm",
-      style: "margin-top: 12px;",
-      text: "🔄 Show Onboarding Again",
-      onclick: () => window.mlboxResetOnboarding()
-    });
-    shortcutsCard.appendChild(btn);
-  }
-}
+  if (!root || $("#guide-onboarding-reset", root)) return;
 
-  // Show modal
-  overlay.classList.remove("hidden");
+  // Find the keyboard shortcuts card
+  const shortcutsCard = $$(".card", root)
+    .find((c) => c.textContent.includes("Keyboard shortcuts"));
+  if (!shortcutsCard) return;
+  shortcutsCard.appendChild(el("button", {
+    id: "guide-onboarding-reset",
+    class: "btn sm",
+    style: "margin-top: 12px;",
+    text: "🔄 Show Onboarding Again",
+    onclick: () => window.mlboxResetOnboarding(),
+  }));
 }
 
 // ---------- Notification System ----------
@@ -358,20 +364,20 @@ window.mlboxUpdateBudget = function(estimatedMonthly, estimatedDaily) {
     const pct = (estimatedMonthly / budget.monthlyLimit) * 100;
     if (pct >= 100) {
       notify("Budget Exceeded! 🚨", `Estimated monthly spend ($${estimatedMonthly.toFixed(2)}) exceeds your $${budget.monthlyLimit} limit.`, "error", [
-        { id: "open-prices", label: "Adjust Settings", handler: () => show("prices") }
+        { id: "open-prices", label: "Adjust Settings", handler: () => showTab("prices") }
       ]);
     } else if (pct >= 80) {
       notify("Budget Warning ⚠️", `You're at ${Math.round(pct)}% of your $${budget.monthlyLimit}/mo budget.`, "warning", [
-        { id: "open-prices", label: "View Details", handler: () => show("prices") }
+        { id: "open-prices", label: "View Details", handler: () => showTab("prices") }
       ]);
     }
   }
 };
 
 // Open prices tab when budget tracker clicked
-$("#budget-tracker")?.addEventListener("click", () => show("prices"));
+$("#budget-tracker")?.addEventListener("click", () => showTab("prices"));
 $("#budget-tracker")?.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show("prices"); }
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showTab("prices"); }
 });
 
 // ---------- Keyboard Shortcuts ----------
@@ -388,7 +394,7 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   const tab = keyMap[e.key];
-  if (tab && has(tab)) show(tab);
+  if (tab && has(tab)) showTab(tab);
 });
 
 // ---------- Initialize Everything ----------
@@ -396,20 +402,15 @@ initTheme();
 initOnboarding();
 updateBudgetDisplay();
 
-// Add 'Show Onboarding' button to Guide tab for easy access
-const originalShow = show;
-window.show = async function(id) {
-  await originalShow(id);
+// Wrap tab switches once: re-check the budget pill (the prices tab may have
+// updated it) and, on the guide tab, offer the onboarding replay button.
+// showTab is what every click/keyboard handler above calls.
+showTab = async function (id) {
+  await show(id);
   updateBudgetDisplay();
-  // If guide tab is shown, add onboarding reset button
-  if (id === "guide") {
-    setTimeout(() => addOnboardingResetToGuide(), 100);
-  }
+  if (id === "guide") setTimeout(() => addOnboardingResetToGuide(), 100);
 };
+window.show = showTab;
 
-// Re-check budget on tab switch (in case prices tab updated it)
-const originalShow = show;
-window.show = async function(id) {
-  await originalShow(id);
-  updateBudgetDisplay();
-};
+// The initial tab was shown before this wrapper existed.
+if (initial === "guide") setTimeout(() => addOnboardingResetToGuide(), 100);
