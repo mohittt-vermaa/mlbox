@@ -49,6 +49,6 @@
     "cross-platform"
   ],
   "devDependencies": {
-    "puppeteer": "^25.16.0"
+    "puppeteer": "^26.3.0"
   }
 }
