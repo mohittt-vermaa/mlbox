@@ -1,0 +1,31 @@
+# Dependabot watches the only two dependency surfaces mlbox has:
+#   - npm: puppeteer, a devDependency used solely by tests/browser.test.mjs.
+#     The shipped site has zero runtime dependencies and must stay that way,
+#     so these PRs only ever touch package.json/package-lock.json.
+#   - github-actions: the action versions pinned in .github/workflows/.
+#     (tools/deploy-pages.yml is outside .github/workflows/, so Dependabot
+#     does not see it — another reason it is only a template.)
+# There is intentionally no pip entry: tools/*.py use the standard library,
+# and promo/generate_video.py has no pinned requirements file to update.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "deps"
+    labels:
+      - "dependencies"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "ci"
+    labels:
+      - "dependencies"
+      - "ci"

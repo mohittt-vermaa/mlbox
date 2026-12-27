@@ -4,6 +4,7 @@
 Four tools, one static page, zero dependencies — every number measured in your own browser, none remembered from a blog post.
 
 <p>
+  <a href="https://github.com/mohittt-vermaa/mlbox/actions/workflows/ci.yml"><img src="https://github.com/mohittt-vermaa/mlbox/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="MIT license">
   <img src="https://img.shields.io/badge/build-no%20build%20step-blue.svg" alt="no build step">
   <img src="https://img.shields.io/badge/runtime%20deps-0-blue.svg" alt="zero runtime dependencies">
@@ -46,6 +47,15 @@ multiplier, and almost nobody looks at it. Now you can, in one link.
 <p align="center">
   <img src="docs/screenshot-tokenizer.png" width="760" alt="Tokenizer lens comparing models on Hindi text">
 </p>
+
+<details>
+<summary><b>More screenshots</b> — playground &amp; price bench</summary>
+<p align="center">
+  <img src="docs/screenshot-playground.png" width="760" alt="Micro playground training a neural net on canvas">
+  <br>
+  <img src="docs/screenshot-prices.png" width="760" alt="LLM price bench with workload calculator">
+</p>
+</details>
 
 ---
 
@@ -103,7 +113,7 @@ corpus:
 
 The playground is asserted too: `npm run test:playground` fails unless the MLP actually converges
 on every bundled dataset (and *fails to* converge where it should, e.g. one hidden unit on the spiral).
-`npm run test:browser` drives the deployed site in headless Chrome — 21 end-to-end checks,
+`npm run test:browser` drives the served site in headless Chrome — 22 end-to-end checks,
 including the diff view, share-link round-trip, and zero console errors.
 
 ## Run it on any device
@@ -117,7 +127,7 @@ There is nothing to compile. Any of these gets you a running mlbox in under a mi
 | Nothing to install | Open <https://mohittt-vermaa.github.io/mlbox/> | every device with a browser |
 | Python 3 (macOS, most Linux) | `git clone https://github.com/mohittt-vermaa/mlbox && cd mlbox && python3 -m http.server 8000` → open `http://localhost:8000` | macOS · Linux · Windows (with Python) |
 | Python 2 | `python -m SimpleHTTPServer 8000` | older systems |
-| Node.js | `git clone https://github.com/mohittt-vermaa/mlbox && cd mlbox && npx serve .` | any OS |
+| Node.js | `git clone https://github.com/mohittt-vermaa/mlbox && cd mlbox && npm run serve:node` | any OS |
 | PHP | `git clone https://github.com/mohittt-vermaa/mlbox && cd mlbox && php -S localhost:8000` | any OS |
 | Docker | `git clone https://github.com/mohittt-vermaa/mlbox && cd mlbox && docker run --rm -p 8000:80 -v "$PWD:/usr/share/nginx/html:ro" nginx:alpine` | any OS with Docker |
 | Ruby | `cd mlbox && ruby -run -e httpd . -p 8000` | macOS / Linux |
@@ -133,7 +143,7 @@ one-liners above instead.
 ```powershell
 git clone https://github.com/mohittt-vermaa/mlbox
 cd mlbox
-python -m http.server 8000     # or: npx serve .
+python -m http.server 8000     # or: npm run serve:node
 start http://localhost:8000
 ```
 
@@ -142,13 +152,16 @@ start http://localhost:8000
 ```bash
 git clone https://github.com/mohittt-vermaa/mlbox
 cd mlbox
-python3 -m http.server 8000    # or: npx serve .
+python3 -m http.server 8000    # or: npm run serve:node
 open http://localhost:8000     # Linux: xdg-open http://localhost:8000
 ```
 
 Want it on your own URL instead of localhost? Push your fork to GitHub and enable **Pages**
 (it's a plain static site; `.nojekyll` is included) — or drop the folder on Netlify/Vercel/S3.
-There is no build step anywhere.
+There is no build step anywhere. The live site deploys exactly that way, straight from the
+repo; [`tools/deploy-pages.yml`](tools/deploy-pages.yml) is an *inactive* template for
+Actions-based deploys, with the safe activation steps in its header — don't move it into
+`.github/workflows/` without switching the Pages source first, or the two deployments race.
 
 ## Architecture
 
@@ -163,7 +176,10 @@ data/tok/*.json     vocab bundles, loaded on demand and cached (~24 MB total)
 data/pricing.json   13 models, per-row source URL + check date
 data/recipes.json   the no-GPU project list
 electron/           desktop shell: loopback static server + one window
+scripts/serve.mjs           zero-dependency dev server (reuses the desktop shell's)
+scripts/check.mjs           repo gate: syntax, zero runtime deps, data integrity
 scripts/build-desktop.mjs   packages the Windows/Linux/macOS desktop build
+.github/workflows/ci.yml    check + test on Node 22/24, no install step
 android/            the Android app: manifest, one WebView Activity, theme, signing key
 scripts/build-apk.mjs       aapt2 + javac + d8 + apksigner (no Gradle) → dist/*.apk
 tests/              engine-vs-Rust, convergence, full browser e2e
@@ -221,12 +237,42 @@ Design decisions, in one line each:
 
 ## Tests
 
+The site itself needs no Node at all. For development, Node ≥ 22.12 (the floor in
+`package.json` `engines`, set by the puppeteer devDependency) is enough — and the
+first two commands need **no install step**, which is the zero-dependency claim
+being tested, not just stated:
+
 ```bash
-npm run test:tokenizer     # engine vs upstream Rust: 218,877 tokens, exact
-npm run test:playground    # MLP convergence on all bundled datasets
-npm run test:browser       # 21 e2e checks in headless Chrome (needs: npm i -D puppeteer)
-                           # URL=https://... runs the suite against any deployment
+npm run check              # syntax of every JS file, zero runtime deps, data/manifest integrity
+npm test                   # tokenizer vs upstream Rust (218,877 tokens, exact)
+                           # + MLP convergence on all bundled datasets
 ```
+
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs exactly those two
+on Node 22 and 24 for every push and PR.
+
+The browser suite is the one part that needs an install (puppeteer downloads
+Chrome), so it is separate — and in CI it runs on demand ("Run workflow") rather
+than on every push:
+
+```bash
+npm ci                     # installs the puppeteer devDependency only
+npm run serve:node         # terminal 1: http://127.0.0.1:8000/
+npm run test:browser       # terminal 2: e2e checks in headless Chrome
+                           # URL=https://... runs it against any deployment instead
+```
+
+## Contributing
+
+Issues and PRs are welcome — a new tokenizer, a price correction with its source
+link, or a recipe that genuinely finishes without a GPU are all great first
+contributions. Two ground rules keep mlbox what it is:
+
+- **Zero runtime dependencies, no build step.** Vanilla ES modules that run by
+  opening the folder; `npm run check` enforces the dependency half of that.
+- **Measured, sourced numbers.** Prices cite the provider's own page and check
+  date; tokenizer behaviour is asserted against the upstream implementation
+  (`npm test`), not eyeballed.
 
 ## Regenerating data
 

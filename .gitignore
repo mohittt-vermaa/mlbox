@@ -3,18 +3,31 @@ node_modules/
 .cache/
 __pycache__/
 *.pyc
+coverage/
+
+# local secrets / environment — never commit these
+.env
+.env.*
+!.env.example
+
+# OS / editor noise
 .DS_Store
+Thumbs.db
+.idea/
+.vscode/
 
 # the ~70 MB of upstream tokenizer files fetched by tools/fetch_models.py —
 # regenerate with `python3 tools/fetch_models.py`, never commit them
 tools/raw/
 
-# local test artefacts
+# local test artefacts (browser-test screenshots default to /tmp/pptr;
+# this covers SCREENSHOT_DIR pointing into the repo)
 *.log
-/node_modules
+test-results/
 
 # desktop packages (build with: npm run build:exe)
 dist/
+*.tgz
 
 # the JDK + Android SDK that scripts/build-apk.mjs installs (bash .sdk/setup.sh)
 .sdk/

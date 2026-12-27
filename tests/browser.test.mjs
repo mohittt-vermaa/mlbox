@@ -1,10 +1,17 @@
 // Real-browser smoke test. Loads the served site in headless Chrome, drives the
 // UI, and fails on any console error or missing render.
 //
-//   npm run test:browser   (needs: npm i -D puppeteer)
+//   npm run test:browser   (needs: npm ci, plus a server — see README "Tests")
+//   URL=https://... runs the suite against any deployment instead.
+import fs from "node:fs";
+import path from "node:path";
 import puppeteer from "puppeteer";
 
 const URL = process.env.URL || "http://127.0.0.1:8000/";
+// Screenshots land outside the repo so a test run never dirties git status.
+const SHOT_DIR = process.env.SCREENSHOT_DIR || "/tmp/pptr";
+fs.mkdirSync(SHOT_DIR, { recursive: true });
+const shot = (name) => path.join(SHOT_DIR, name);
 let failed = 0;
 const check = (ok, label, extra = "") => {
   if (!ok) failed++;
@@ -23,6 +30,16 @@ page.on("pageerror", (e) => errors.push("pageerror: " + e.message));
 page.on("requestfailed", (r) => errors.push("requestfailed: " + r.url() + " " + (r.failure()?.errorText || "")));
 
 await page.goto(URL, { waitUntil: "networkidle0", timeout: 60000 });
+
+// First visit shows the onboarding modal over everything; dismiss it the way
+// a user would, and assert it actually goes away (returning users skip it).
+const onboardingShown = await page.$eval("#onboarding", (e) => !e.classList.contains("hidden"));
+if (onboardingShown) {
+  await page.click("#onboarding [data-skip]");
+  await new Promise((r) => setTimeout(r, 300));
+}
+check(await page.$eval("#onboarding", (e) => e.classList.contains("hidden")),
+  "onboarding modal dismisses", onboardingShown ? "shown, then skipped" : "not shown");
 
 // ---- tokenizer tab -------------------------------------------------------
 await page.waitForSelector(".tokens .tok", { timeout: 60000 });
@@ -99,7 +116,7 @@ const shareUrl = await page.evaluate(() => {
 check(shareUrl.includes("#tab=tokenizer&data="), "share link contains encoded state",
   shareUrl.slice(0, 70) + "...");
 
-await page.screenshot({ path: "/tmp/pptr/shot-tokenizer.png", fullPage: true });
+await page.screenshot({ path: shot("shot-tokenizer.png"), fullPage: true });
 
 // ---- playground ----------------------------------------------------------
 await page.click("#tab-playground");
@@ -124,7 +141,7 @@ await page.evaluate(() => Array.from(document.querySelectorAll("#panel-playgroun
 await new Promise((r) => setTimeout(r, 1500));
 const e2 = parseInt((await page.$eval("#panel-playground .statrow", (e) => e.textContent)).match(/epoch([\d,]+)/)[1].replace(/,/g, ""));
 check(e2 > 0, "training is running", `epoch ${e1} -> ${e2}`);
-await page.screenshot({ path: "/tmp/pptr/shot-playground.png", fullPage: true });
+await page.screenshot({ path: shot("shot-playground.png"), fullPage: true });
 
 // ---- gpu tab -------------------------------------------------------------
 await page.click("#tab-gpu");
@@ -134,7 +151,7 @@ check(recipes.length >= 10, "recipe cards rendered", `${recipes.length} recipes`
 await page.evaluate(() => Array.from(document.querySelectorAll("#panel-gpu .chip"))[1].click());
 const filtered = await page.$$eval("#panel-gpu .recipe", (r) => r.length);
 check(filtered > 0 && filtered < recipes.length, "hardware filter narrows the list", `${filtered} shown`);
-await page.screenshot({ path: "/tmp/pptr/shot-gpu.png", fullPage: true });
+await page.screenshot({ path: shot("shot-gpu.png"), fullPage: true });
 
 // ---- prices tab ----------------------------------------------------------
 await page.click("#tab-prices");
@@ -155,7 +172,7 @@ check(est.n >= 10 && est.est > 0 && est.est < est.n,
 await page.evaluate(() => document.querySelector("#panel-prices th.sortable.num").click());
 const sortedFirst = await page.$eval("#panel-prices tbody tr td b", (e) => e.textContent);
 check(!!sortedFirst, "column sort works", sortedFirst);
-await page.screenshot({ path: "/tmp/pptr/shot-prices.png", fullPage: true });
+await page.screenshot({ path: shot("shot-prices.png"), fullPage: true });
 
 // ---- hash routing --------------------------------------------------------
 const hashOk = await page.evaluate(() => location.hash);

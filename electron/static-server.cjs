@@ -5,7 +5,6 @@
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
-const { fileURLToPath } = require("node:url");
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
